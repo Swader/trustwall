@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": ["--bun", "vite"],
+      "port": 5173
+    },
+    {
+      "name": "preview",
+      "runtimeExecutable": "bunx",
+      "runtimeArgs": ["--bun", "vite", "preview"],
+      "port": 4173
+    }
+  ]
+}
