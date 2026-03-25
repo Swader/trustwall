@@ -58,6 +58,7 @@ export type ExportSettings = {
   width: number
   height: number
   format: 'png' | 'svg'
+  scale: 1 | 2
 }
 
 export type EditorState = {
@@ -159,6 +160,11 @@ export const exportPresets = [
   { label: 'Website Hero', width: 1920, height: 480 },
   { label: 'Wide Wall', width: 2400, height: 900 },
   { label: 'Social Card', width: 1200, height: 628 },
+] as const
+
+export const exportScaleOptions = [
+  { value: 1, label: '1x' },
+  { value: 2, label: '2x Retina' },
 ] as const
 
 const titleMeasureCanvas =

@@ -11,6 +11,7 @@ import {
   clampCenterPoint,
   computeLogoLayout,
   exportPresets,
+  exportScaleOptions,
   filterOptions,
   fontOptions,
   getTitleBounds,
@@ -98,6 +99,7 @@ const initialState: EditorState = {
     width: 2400,
     height: 900,
     format: 'png',
+    scale: 1,
   },
 }
 
@@ -133,7 +135,12 @@ const triggerDownload = (blob: Blob, filename: string) => {
   URL.revokeObjectURL(url)
 }
 
-const rasterizeSvg = async (svgMarkup: string, width: number, height: number) => {
+const rasterizeSvg = async (
+  svgMarkup: string,
+  width: number,
+  height: number,
+  scale: 1 | 2,
+) => {
   const blob = new Blob([svgMarkup], {
     type: 'image/svg+xml;charset=utf-8',
   })
@@ -146,8 +153,11 @@ const rasterizeSvg = async (svgMarkup: string, width: number, height: number) =>
     await image.decode()
 
     const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
+    const outputWidth = width * scale
+    const outputHeight = height * scale
+
+    canvas.width = outputWidth
+    canvas.height = outputHeight
 
     const context = canvas.getContext('2d')
 
@@ -155,8 +165,10 @@ const rasterizeSvg = async (svgMarkup: string, width: number, height: number) =>
       throw new Error('Canvas export is not available in this browser')
     }
 
-    context.clearRect(0, 0, width, height)
-    context.drawImage(image, 0, 0, width, height)
+    context.imageSmoothingEnabled = true
+    context.imageSmoothingQuality = 'high'
+    context.clearRect(0, 0, outputWidth, outputHeight)
+    context.drawImage(image, 0, 0, outputWidth, outputHeight)
 
     const pngBlob = await new Promise<Blob | null>((resolve) =>
       canvas.toBlob(resolve, 'image/png'),
@@ -710,7 +722,12 @@ function App() {
   const downloadAsset = async () => {
     const width = renderState.exportSettings.width
     const height = renderState.exportSettings.height
-    const filename = `trustwall-${width}x${height}.${renderState.exportSettings.format}`
+    const scale = renderState.exportSettings.scale
+    const isRasterExport = renderState.exportSettings.format === 'png'
+    const outputWidth = isRasterExport ? width * scale : width
+    const outputHeight = isRasterExport ? height * scale : height
+    const scaleSuffix = isRasterExport && scale > 1 ? `@${scale}x` : ''
+    const filename = `trustwall-${width}x${height}${scaleSuffix}.${renderState.exportSettings.format}`
 
     try {
       setStatusMessage({ text: 'Preparing export…', tone: 'neutral' })
@@ -722,12 +739,15 @@ function App() {
           filename,
         )
       } else {
-        const pngBlob = await rasterizeSvg(svgMarkup, width, height)
+        const pngBlob = await rasterizeSvg(svgMarkup, width, height, scale)
         triggerDownload(pngBlob, filename)
       }
 
       setStatusMessage({
-        text: `${renderState.exportSettings.format.toUpperCase()} export downloaded.`,
+        text:
+          renderState.exportSettings.format === 'svg'
+            ? 'SVG export downloaded.'
+            : `PNG @${scale}x export downloaded (${outputWidth}×${outputHeight}).`,
         tone: 'success',
       })
     } catch (error) {
@@ -1418,6 +1438,28 @@ function App() {
                   <option value="svg">SVG</option>
                 </select>
               </label>
+              <label className="mini-field">
+                <span>Resolution</span>
+                <select
+                  value={editorState.exportSettings.scale}
+                  disabled={editorState.exportSettings.format === 'svg'}
+                  onChange={(event) =>
+                    setEditorState((previous) => ({
+                      ...previous,
+                      exportSettings: {
+                        ...previous.exportSettings,
+                        scale: Number(event.target.value) as EditorState['exportSettings']['scale'],
+                      },
+                    }))
+                  }
+                >
+                  {exportScaleOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
 
             <div className="footer-actions">
@@ -1478,8 +1520,9 @@ function App() {
             <p className="eyebrow">Export status</p>
             <h3>{statusMessage?.text ?? 'Ready'}</h3>
             <p>
-              PNG downloads are rasterized from the live SVG preview. SVG exports
-              stay editable after download.
+              {renderState.exportSettings.format === 'svg'
+                ? 'SVG exports stay editable and scale cleanly on retina displays.'
+                : `PNG downloads rasterize from the live SVG preview at ${renderState.exportSettings.scale}x resolution.`}
             </p>
           </article>
         </section>
